@@ -17,6 +17,10 @@ local function tierList(upgradeId)
 		return Config.RockTiers
 	elseif upgradeId == "PeasantPickaxe" then
 		return Config.PickaxeTiers
+	elseif upgradeId == "PeasantOutfit" then
+		return Config.Outfits
+	elseif upgradeId == "SwordTier" then
+		return Config.Swords
 	end
 	return nil
 end
@@ -69,6 +73,32 @@ function Economy.CastleMultiplier(stage)
 	return multiplier
 end
 
+-- Bonus XP from monsters thanks to the peasant's outfit (0.1 = +10%)
+function Economy.XPBonus(outfitTier)
+	local outfit = Config.Outfits[outfitTier] or Config.Outfits[1]
+	return outfit.XPBonus
+end
+
+-- XP needed to go from `level` to `level + 1`
+function Economy.XPToNext(level)
+	local l = Config.Leveling
+	return math.floor(l.Base + l.Factor * level ^ l.Power)
+end
+
+-- Is the building an upgrade needs (e.g. the Blacksmith) already built?
+function Economy.HasBuilding(stats, buildingId)
+	if not buildingId then
+		return true
+	end
+	local index = Config.StageIndex(buildingId)
+	return index ~= nil and stats.CastleStage >= index
+end
+
+function Economy.SwordDamage(swordTier)
+	local sword = Config.Swords[swordTier] or Config.Swords[1]
+	return sword.Damage
+end
+
 -- Gold from one normal (non-crit) pickaxe hit
 function Economy.GoldPerHit(stats)
 	local rock = Config.RockTiers[stats.RockTier] or Config.RockTiers[1]
@@ -119,6 +149,18 @@ function Economy.Describe(upgradeId, level)
 			return string.format("%g%% chance of x%d gold", Economy.CritChance(l) * 100, def.CritMultiplier)
 		end
 		return text(level), (level < def.MaxLevel) and text(level + 1) or nil
+
+	elseif upgradeId == "PeasantOutfit" then
+		local function text(outfit)
+			return outfit and string.format("%s (+%d%% XP)", outfit.Name, math.floor(outfit.XPBonus * 100 + 0.5)) or nil
+		end
+		return text(Config.Outfits[level]), text(Config.Outfits[level + 1])
+
+	elseif upgradeId == "SwordTier" then
+		local function text(sword)
+			return sword and string.format("%s [%s] - %d damage", sword.Name, sword.Rarity, sword.Damage) or nil
+		end
+		return text(Config.Swords[level]), text(Config.Swords[level + 1])
 	end
 	return "", nil
 end

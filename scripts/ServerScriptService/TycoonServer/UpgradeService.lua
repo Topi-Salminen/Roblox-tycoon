@@ -16,6 +16,7 @@ local Remotes = require(script.Parent.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotManager = require(script.Parent.PlotManager)
 local PlotBuilder = require(script.Parent.PlotBuilder)
+local CombatService = require(script.Parent.CombatService)
 
 local UpgradeService = {}
 
@@ -39,6 +40,10 @@ local function handleRequest(player, upgradeId)
 	end
 
 	local def = Config.Upgrades[upgradeId]
+	if not Economy.HasBuilding(stats, def.RequiresBuilding) then
+		local stage = Config.CastleStages[Config.StageIndex(def.RequiresBuilding)]
+		return false, "Build the " .. (stage and stage.Name or def.RequiresBuilding) .. " first!"
+	end
 	local level = stats[upgradeId]
 	local cost = Economy.GetCost(upgradeId, level)
 	if not cost then
@@ -52,11 +57,21 @@ local function handleRequest(player, upgradeId)
 	PlayerData.Set(player, upgradeId, newLevel)
 
 	if upgradeId == "RockTier" then
-		PlotBuilder.BuildRock(plot, newLevel, true)
+		PlotBuilder.BuildRock(plot, newLevel, stats.RockEnchant, true)
 		return true, "The rock awakens: " .. Config.RockTiers[newLevel].Name .. "!"
+	elseif upgradeId == "RockEnchant" then
+		PlotBuilder.BuildRock(plot, stats.RockTier, newLevel, false) -- grows a bit + new rune
 	elseif upgradeId == "PeasantPickaxe" then
 		PlotBuilder.SetPickaxe(plot, newLevel)
 		return true, "Your peasant now wields a " .. Config.PickaxeTiers[newLevel].Name .. "!"
+	elseif upgradeId == "PeasantOutfit" then
+		PlotBuilder.BuildPeasant(plot, newLevel, true)
+		local outfit = Config.Outfits[newLevel]
+		return true, string.format("Your peasant is now a %s! (+%d%% XP from monsters)", outfit.Name, math.floor(outfit.XPBonus * 100 + 0.5))
+	elseif upgradeId == "SwordTier" then
+		CombatService.RefreshSword(player)
+		local sword = Config.Swords[newLevel]
+		return true, string.format("You forged the %s [%s]!", sword.Name, sword.Rarity)
 	end
 	return true, string.format("%s upgraded to level %d!", def.Name, newLevel)
 end

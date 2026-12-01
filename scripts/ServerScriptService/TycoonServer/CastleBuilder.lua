@@ -180,6 +180,120 @@ function builders.Watchtowers(plot, model)
 end
 
 ------------------------------------------------------------------------
+-- Blacksmith (left side of the courtyard as you walk in through the gate)
+-- Walk up to the anvil and press E to forge swords.
+------------------------------------------------------------------------
+function builders.Blacksmith(plot, model)
+	local origin = at(plot, -27, 0, 8).Position
+	local bc = CFrame.lookAt(origin, origin + Vector3.new(1, 0, 0)) -- open side faces the courtyard
+	local function L(x, y, z)
+		return bc * CFrame.new(x, y, z)
+	end
+	local soot = Color3.fromRGB(72, 66, 62)
+	local steel = Color3.fromRGB(175, 178, 186)
+
+	-- floor, back wall and low side walls
+	Build.Part(model, { Name = "ForgeFloor", Size = Vector3.new(12.5, 0.6, 10.5), CFrame = L(0, 0.3, 0), Material = M.Cobblestone, Color = C.StoneDark })
+	Build.Part(model, { Name = "BackWall", Size = Vector3.new(12, 10, 0.8), CFrame = L(0, 5.6, 4.85), Material = M.Cobblestone, Color = C.Stone })
+	for _, sx in { -5.85, 5.85 } do
+		Build.Part(model, { Name = "SideWall", Size = Vector3.new(0.8, 3, 9.2), CFrame = L(sx, 2.1, 0.2), Material = M.Cobblestone, Color = C.Stone })
+	end
+
+	-- front posts and a sloped plank roof (high at the back)
+	for _, sx in { -5.6, 5.6 } do
+		Build.Part(model, { Name = "Post", Size = Vector3.new(0.7, 8, 0.7), CFrame = L(sx, 4.6, -4.6), Material = M.Wood, Color = C.WoodDark })
+	end
+	local rise, run = 2, 10.2
+	Build.Part(model, {
+		Name = "Roof", Size = Vector3.new(13.6, 0.5, math.sqrt(rise * rise + run * run) + 1),
+		CFrame = L(0, 9.85, 0.1) * CFrame.Angles(-math.atan2(rise, run), 0, 0),
+		Material = M.WoodPlanks, Color = Color3.fromRGB(110, 70, 45),
+	})
+
+	-- forge with glowing coals, fire and a smoking chimney
+	Build.Part(model, { Name = "Forge", Size = Vector3.new(4, 3, 3.4), CFrame = L(-3.3, 2.1, 2.6), Material = M.Cobblestone, Color = soot })
+	local coals = Build.Part(model, {
+		Name = "Coals", Size = Vector3.new(3.2, 0.3, 2), CFrame = L(-3.3, 3.7, 2.0),
+		Material = M.Neon, Color = Color3.fromRGB(255, 110, 30),
+	})
+	Build.Fire(coals, 3)
+	Build.Light(coals, C.Fire, 20, 2.5)
+	Build.Part(model, { Name = "Chimney", Size = Vector3.new(2.2, 9, 1.4), CFrame = L(-3.3, 8, 3.7), Material = M.Brick, Color = Color3.fromRGB(120, 70, 55) })
+	local vent = Build.Part(model, {
+		Name = "SmokeVent", Size = Vector3.new(1, 1, 1), CFrame = L(-3.3, 12.8, 3.7),
+		Transparency = 1, CanCollide = false, CanQuery = false,
+	})
+	local smoke = Instance.new("Smoke")
+	smoke.Color = Color3.fromRGB(90, 85, 95)
+	smoke.Opacity = 0.15
+	smoke.RiseVelocity = 4
+	smoke.Size = 2
+	smoke.Parent = vent
+
+	-- anvil on a stump, with a glowing hot blade and a hammer
+	local anvil = L(2, 0, -0.8)
+	Build.Part(model, { Name = "AnvilStump", Size = Vector3.new(1.4, 1.2, 1.4), CFrame = anvil * CFrame.new(0, 1.2, 0), Material = M.Wood, Color = C.WoodDark })
+	Build.Part(model, { Name = "AnvilBody", Size = Vector3.new(0.8, 0.6, 0.6), CFrame = anvil * CFrame.new(0, 2.1, 0), Material = M.Metal, Color = C.Iron })
+	local anvilTop = Build.Part(model, { Name = "AnvilTop", Size = Vector3.new(2.2, 0.5, 0.9), CFrame = anvil * CFrame.new(0, 2.65, 0), Material = M.Metal, Color = C.Iron })
+	Build.Part(model, { Name = "AnvilHorn", Size = Vector3.new(0.9, 0.35, 0.5), CFrame = anvil * CFrame.new(1.5, 2.7, 0), Material = M.Metal, Color = C.Iron })
+	Build.Part(model, {
+		Name = "HotBlade", Size = Vector3.new(1.8, 0.08, 0.25), CFrame = anvil * CFrame.new(-0.1, 2.94, 0),
+		Material = M.Neon, Color = Color3.fromRGB(255, 140, 40), CanCollide = false,
+	})
+	Build.Part(model, { Name = "HammerHandle", Size = Vector3.new(0.2, 0.2, 1.3), CFrame = anvil * CFrame.new(0.6, 2.99, 0.55) * CFrame.Angles(0, math.rad(30), 0), Material = M.Wood, Color = C.Wood, CanCollide = false })
+	Build.Part(model, { Name = "HammerHead", Size = Vector3.new(0.55, 0.35, 0.35), CFrame = anvil * CFrame.new(0.85, 3.05, 0.0) * CFrame.Angles(0, math.rad(30), 0), Material = M.Metal, Color = C.Iron, CanCollide = false })
+
+	-- water barrel for quenching
+	Build.VCyl(model, L(4.4, 1.5, 3.2), 1.8, 1.8, { Name = "Barrel", Material = M.WoodPlanks, Color = C.Wood })
+	Build.VCyl(model, L(4.4, 2.42, 3.2), 0.05, 1.6, { Name = "Water", Material = M.Glass, Color = Color3.fromRGB(60, 110, 160), CanCollide = false })
+
+	-- weapon rack on the back wall
+	Build.Part(model, { Name = "RackRod", Size = Vector3.new(6, 0.25, 0.25), CFrame = L(2, 6.5, 4.3), Material = M.Wood, Color = C.WoodDark, CanCollide = false })
+	for _, x in { 0.5, 2, 3.5 } do
+		Build.Part(model, { Name = "RackBlade", Size = Vector3.new(0.4, 3, 0.12), CFrame = L(x, 4.8, 4.3), Material = M.Metal, Color = steel, CanCollide = false })
+		Build.Part(model, { Name = "RackGuard", Size = Vector3.new(1, 0.2, 0.2), CFrame = L(x, 6.3, 4.3), Material = M.Metal, Color = C.Iron, CanCollide = false })
+	end
+
+	-- hanging sign under the front of the roof
+	for _, x in { -2.5, 2.5 } do
+		Build.Part(model, { Name = "SignChain", Size = Vector3.new(0.1, 0.6, 0.1), CFrame = L(x, 8.55, -4.75), Material = M.Metal, Color = C.Iron, CanCollide = false })
+	end
+	local board = Build.Part(model, { Name = "SignBoard", Size = Vector3.new(6, 1.6, 0.25), CFrame = L(0, 7.5, -4.75), Material = M.WoodPlanks, Color = C.Wood, CanCollide = false })
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	gui.Parent = board
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.new(1, -16, 1, -8)
+	label.Position = UDim2.fromOffset(8, 4)
+	label.Font = Build.TitleFont
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(250, 232, 185)
+	label.TextStrokeTransparency = 0.4
+	label.Text = "Blacksmith"
+	label.Parent = gui
+
+	-- the prompt (PlotManager decides what it does)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Forge Swords"
+	prompt.ObjectText = "Blacksmith"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = anvilTop
+	prompt.Triggered:Connect(function(player)
+		local handler = plot.PromptHandlers and plot.PromptHandlers.Blacksmith
+		if handler then
+			handler(player)
+		end
+	end)
+end
+
+------------------------------------------------------------------------
 -- 4. Gatehouse
 ------------------------------------------------------------------------
 function builders.Gatehouse(plot, model)

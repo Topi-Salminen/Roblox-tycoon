@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("TycoonShared")
 local Config = require(Shared:WaitForChild("Config"))
 local Format = require(Shared:WaitForChild("Format"))
+local Economy = require(Shared:WaitForChild("Economy"))
 
 local PlayerData = {}
 local profiles = {}
@@ -28,6 +29,11 @@ function PlayerData.Init(player)
 	goldValue.Name = "Gold"
 	goldValue.Value = Format.Number(stats.Gold)
 	goldValue.Parent = leaderstats
+
+	local levelValue = Instance.new("IntValue")
+	levelValue.Name = "Level"
+	levelValue.Value = stats.Level
+	levelValue.Parent = leaderstats
 
 	local castleValue = Instance.new("IntValue")
 	castleValue.Name = "Castle"
@@ -60,6 +66,8 @@ function PlayerData.Set(player, key, value)
 			leaderstats.Gold.Value = Format.Number(value)
 		elseif key == "CastleStage" then
 			leaderstats.Castle.Value = value
+		elseif key == "Level" then
+			leaderstats.Level.Value = value
 		end
 	end
 end
@@ -68,7 +76,38 @@ function PlayerData.AddGold(player, amount)
 	local stats = profiles[player]
 	if stats then
 		PlayerData.Set(player, "Gold", stats.Gold + amount)
+		if amount > 0 then
+			PlayerData.Set(player, "GoldEarned", stats.GoldEarned + amount)
+		end
 	end
+end
+
+function PlayerData.Increment(player, key, amount)
+	local stats = profiles[player]
+	if stats then
+		PlayerData.Set(player, key, (stats[key] or 0) + (amount or 1))
+	end
+end
+
+-- Adds experience and handles level-ups. Returns how many levels were gained.
+function PlayerData.AddXP(player, amount)
+	local stats = profiles[player]
+	if not stats then
+		return 0
+	end
+	local xp = stats.XP + amount
+	local level = stats.Level
+	local gained = 0
+	while xp >= Economy.XPToNext(level) do
+		xp -= Economy.XPToNext(level)
+		level += 1
+		gained += 1
+	end
+	if gained > 0 then
+		PlayerData.Set(player, "Level", level)
+	end
+	PlayerData.Set(player, "XP", xp)
+	return gained
 end
 
 -- Returns true and takes the gold if the player can afford it

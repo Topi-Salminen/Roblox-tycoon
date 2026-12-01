@@ -28,6 +28,8 @@ local folder
 local rng = Random.new()
 
 local GOLD_TEXT = Color3.fromRGB(255, 215, 70)
+local XP_TEXT = Color3.fromRGB(120, 200, 255)
+local LEVEL_TEXT = Color3.fromRGB(150, 255, 150)
 local DAMAGE_TEXT = Color3.fromRGB(255, 255, 255)
 local HURT_TEXT = Color3.fromRGB(255, 80, 70)
 local AI_TICK = 0.2
@@ -110,10 +112,27 @@ local function onDeath(mob)
 	if killer and killer.Parent == Players and os.clock() - mob.LastHitTime < 20 then
 		local stats = PlayerData.Get(killer)
 		if stats then
+			local position = mob.Root.Position
 			local reward = mob.Def.Reward * Economy.CastleMultiplier(stats.CastleStage)
 			PlayerData.AddGold(killer, reward)
-			Remotes.FloatText:FireClient(killer, mob.Root.Position + Vector3.new(0, 4, 0),
+			Remotes.FloatText:FireClient(killer, position + Vector3.new(0, 4.5, 0),
 				"+" .. Format.Number(reward) .. " Gold", GOLD_TEXT, 1.3)
+
+			-- Experience (bonus from the peasant's outfit)
+			local xp = math.floor(mob.Def.XP * (1 + Economy.XPBonus(stats.PeasantOutfit)) + 0.5)
+			local levelsGained = PlayerData.AddXP(killer, xp)
+			Remotes.FloatText:FireClient(killer, position + Vector3.new(0, 2.8, 0), "+" .. xp .. " XP", XP_TEXT, 1)
+			if mob.Def.KillStat then
+				PlayerData.Increment(killer, mob.Def.KillStat, 1)
+			end
+			if levelsGained > 0 then
+				local character = killer.Character
+				local head = character and character:FindFirstChild("Head")
+				if head then
+					Remotes.FloatText:FireClient(killer, head.Position + Vector3.new(0, 2.5, 0), "LEVEL UP!", LEVEL_TEXT, 1.8)
+				end
+				Remotes.Notify:FireClient(killer, "Level up! You are now level " .. stats.Level .. ".", "success")
+			end
 		end
 	end
 

@@ -117,9 +117,15 @@ function PlotManager.Init()
 		plot.RockPrompt.Triggered:Connect(function(player)
 			onPrompt(plot, player, "Rock")
 		end)
-		plot.PeasantPrompt.Triggered:Connect(function(player)
-			onPrompt(plot, player, "Peasant")
-		end)
+		-- The peasant and the blacksmith get rebuilt, so their prompts call these handlers
+		plot.PromptHandlers = {
+			Peasant = function(player)
+				onPrompt(plot, player, "Peasant")
+			end,
+			Blacksmith = function(player)
+				onPrompt(plot, player, "Blacksmith")
+			end,
+		}
 	end
 end
 
@@ -135,8 +141,9 @@ function PlotManager.Claim(player)
 			-- make the plot match the player's stats
 			local stats = PlayerData.Get(player)
 			PlotBuilder.SetOwner(plot, player)
-			PlotBuilder.BuildRock(plot, stats.RockTier, false)
-			PlotBuilder.SetPickaxe(plot, stats.PeasantPickaxe)
+			PlotBuilder.BuildRock(plot, stats.RockTier, stats.RockEnchant, false)
+			plot.PickaxeTier = stats.PeasantPickaxe
+			PlotBuilder.BuildPeasant(plot, stats.PeasantOutfit, false)
 			for stage = 1, stats.CastleStage do
 				CastleBuilder.BuildStage(plot, stage, false)
 			end
@@ -160,8 +167,9 @@ function PlotManager.Release(player)
 	plot.Model:SetAttribute("OwnerUserId", nil)
 	CastleBuilder.Reset(plot)
 	PlotBuilder.BuildCamp(plot, false)
-	PlotBuilder.BuildRock(plot, 1, false)
-	PlotBuilder.SetPickaxe(plot, 1)
+	PlotBuilder.BuildRock(plot, 1, 0, false)
+	plot.PickaxeTier = 1
+	PlotBuilder.BuildPeasant(plot, 1, false)
 	PlotBuilder.SetOwner(plot, nil)
 	PlotBuilder.UpdateButton(plot, nil)
 end

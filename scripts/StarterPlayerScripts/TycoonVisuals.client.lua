@@ -6,9 +6,11 @@
 	  - the peasant's pickaxe swing
 	  - rock shake + sparks on every hit
 	  - floating "+gold" / "CRIT!" / damage numbers
+	  - spinning halo and orbiting shards on high-tier rocks
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Format = require(ReplicatedStorage:WaitForChild("TycoonShared"):WaitForChild("Format"))
@@ -124,8 +126,10 @@ local function impact(plotModel, amount, isCrit)
 	end
 	task.spawn(shake, rock)
 
-	local top = rock:GetPivot().Position
-		+ Vector3.new(math.random(-20, 20) / 10, 8 + math.random(0, 10) / 10, math.random(-20, 20) / 10)
+	local pivotPosition = rock:GetPivot().Position
+	local topY = rock:GetAttribute("TopY") or (pivotPosition.Y + 8)
+	local top = Vector3.new(pivotPosition.X, topY + 1.5, pivotPosition.Z)
+		+ Vector3.new(math.random(-20, 20) / 10, math.random(0, 10) / 10, math.random(-20, 20) / 10)
 	if isCrit then
 		floatText(top, "CRIT! +" .. Format.Number(amount), CRIT_COLOR, 1.4)
 	else
@@ -151,5 +155,20 @@ end)
 FloatTextRemote.OnClientEvent:Connect(function(position, text, color, scale)
 	if typeof(position) == "Vector3" then
 		floatText(position, tostring(text), color, scale)
+	end
+end)
+
+------------------------------------------------------------------------
+-- SPIN THE HALO / ORBITING SHARDS (Frostveil Shard tier and above)
+------------------------------------------------------------------------
+RunService.RenderStepped:Connect(function()
+	local now = os.clock()
+	for _, plotModel in plotsFolder:GetChildren() do
+		local rock = plotModel:FindFirstChild("Rock")
+		local orbit = rock and rock:FindFirstChild("OrbitPivot")
+		local base = orbit and orbit:GetAttribute("BaseCFrame")
+		if base then
+			orbit.CFrame = base * CFrame.Angles(0, now * (orbit:GetAttribute("SpinSpeed") or 1), 0)
+		end
 	end
 end)

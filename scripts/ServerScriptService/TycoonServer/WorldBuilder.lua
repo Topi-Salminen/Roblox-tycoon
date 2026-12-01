@@ -63,20 +63,47 @@ local function setupGround()
 		Config.GameName, "Head north to the castles!")
 end
 
+-- Purple night sky. The pixel moon itself is drawn on each player's screen by SkyMoon.
 local function setupLighting()
-	Lighting.ClockTime = 14.5
-	Lighting.Brightness = 2.5
-	Lighting.OutdoorAmbient = Color3.fromRGB(135, 128, 118)
-	if not Lighting:FindFirstChildOfClass("Atmosphere") then
-		local atmosphere = Instance.new("Atmosphere")
-		atmosphere.Density = 0.3
-		atmosphere.Offset = 0.2
-		atmosphere.Color = Color3.fromRGB(205, 196, 180)
-		atmosphere.Decay = Color3.fromRGB(120, 108, 92)
-		atmosphere.Glare = 0
-		atmosphere.Haze = 1.4
+	local sky = Config.Sky
+	Lighting.ClockTime = sky.ClockTime
+	Lighting.Brightness = sky.Brightness
+	Lighting.ExposureCompensation = sky.ExposureCompensation or 0
+	Lighting.Ambient = sky.Ambient
+	Lighting.OutdoorAmbient = sky.OutdoorAmbient
+
+	-- Sky: keep the stars, hide Roblox's own sun and moon
+	local skyObject = Lighting:FindFirstChildOfClass("Sky")
+	if not skyObject then
+		skyObject = Instance.new("Sky")
+		skyObject.Parent = Lighting
+	end
+	skyObject.CelestialBodiesShown = false
+	skyObject.StarCount = sky.StarCount
+
+	-- Atmosphere paints the sky and horizon purple
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	if not atmosphere then
+		atmosphere = Instance.new("Atmosphere")
 		atmosphere.Parent = Lighting
 	end
+	atmosphere.Density = sky.AtmosphereDensity
+	atmosphere.Offset = 0.25
+	atmosphere.Color = sky.AtmosphereColor
+	atmosphere.Decay = sky.AtmosphereDecay
+	atmosphere.Glare = 0
+	atmosphere.Haze = sky.AtmosphereHaze
+
+	-- Gentle purple colour grade over the whole picture
+	local tint = Lighting:FindFirstChild("PurpleTint")
+	if not tint then
+		tint = Instance.new("ColorCorrectionEffect")
+		tint.Name = "PurpleTint"
+		tint.Parent = Lighting
+	end
+	tint.TintColor = sky.Tint
+	tint.Saturation = 0.1
+	tint.Contrast = 0.05
 end
 
 local function tree(parent, position, rng)
@@ -110,6 +137,78 @@ local function buildRoads()
 			Name = "ZonePath", Size = Vector3.new(12, 0.2, 36), CFrame = CFrame.new(zone.Center.X, 0.1, 93),
 			Material = M.Ground, Color = C.Path, CanCollide = false,
 		})
+	end
+end
+
+-- Hanging lanterns on wooden posts along both sides of the King's Road
+local ROAD_Z = 68
+local ROAD_HALF_WIDTH = 8
+
+local function lantern(parent, x, z)
+	local cfg = Config.Lanterns
+	local towardRoad = (ROAD_Z > z) and 1 or -1
+	local iron = Color3.fromRGB(40, 38, 42)
+	local model = Instance.new("Model")
+	model.Name = "Lantern"
+	model.Parent = parent
+
+	Build.Part(model, { Name = "Base", Size = Vector3.new(1.4, 0.6, 1.4), CFrame = CFrame.new(x, 0.3, z), Material = M.Cobblestone, Color = C.StoneDark })
+	Build.Part(model, { Name = "Post", Size = Vector3.new(0.55, 9, 0.55), CFrame = CFrame.new(x, 4.5, z), Material = M.Wood, Color = C.WoodDark })
+	Build.Part(model, { Name = "Arm", Size = Vector3.new(0.35, 0.35, 2.6), CFrame = CFrame.new(x, 8.6, z + towardRoad * 1.1), Material = M.Wood, Color = C.WoodDark, CanCollide = false })
+	Build.Part(model, { Name = "Brace", Size = Vector3.new(0.25, 0.25, 1.6),
+		CFrame = CFrame.new(x, 7.9, z + towardRoad * 0.55) * CFrame.Angles(-math.rad(45) * towardRoad, 0, 0),
+		Material = M.Wood, Color = C.WoodDark, CanCollide = false })
+
+	local hangZ = z + towardRoad * 2.1
+	Build.Part(model, { Name = "Chain", Size = Vector3.new(0.12, 0.7, 0.12), CFrame = CFrame.new(x, 8.1, hangZ), Material = M.Metal, Color = iron, CanCollide = false })
+	Build.Part(model, { Name = "Roof", Size = Vector3.new(0.8, 0.3, 0.8), CFrame = CFrame.new(x, 7.75, hangZ) * CFrame.Angles(0, math.rad(45), 0), Material = M.Metal, Color = iron, CanCollide = false })
+	Build.Part(model, { Name = "Cap", Size = Vector3.new(1.3, 0.25, 1.3), CFrame = CFrame.new(x, 7.5, hangZ), Material = M.Metal, Color = iron, CanCollide = false })
+	local glass = Build.Part(model, {
+		Name = "Flame", Size = Vector3.new(0.85, 1.2, 0.85), CFrame = CFrame.new(x, 6.75, hangZ),
+		Material = M.Neon, Color = cfg.LightColor, Transparency = 0.1, CanCollide = false,
+	})
+	Build.Part(model, { Name = "Bottom", Size = Vector3.new(1.1, 0.25, 1.1), CFrame = CFrame.new(x, 6.0, hangZ), Material = M.Metal, Color = iron, CanCollide = false })
+	for _, offset in { Vector3.new(0.5, 0, 0.5), Vector3.new(-0.5, 0, 0.5), Vector3.new(0.5, 0, -0.5), Vector3.new(-0.5, 0, -0.5) } do
+		Build.Part(model, { Name = "Bar", Size = Vector3.new(0.12, 1.3, 0.12), CFrame = CFrame.new(Vector3.new(x, 6.75, hangZ) + offset), Material = M.Metal, Color = iron, CanCollide = false })
+	end
+	Build.Light(glass, cfg.LightColor, cfg.LightRange, cfg.LightBrightness)
+end
+
+local function buildLanterns()
+	local folder = Instance.new("Folder")
+	folder.Name = "RoadLanterns"
+	folder.Parent = world
+
+	-- x positions of paths that cross each side of the road (keep them clear)
+	local plotSidePaths, zoneSidePaths = {}, {}
+	for index = 1, Config.PlotCount do
+		table.insert(plotSidePaths, (index - (Config.PlotCount + 1) / 2) * Config.PlotSpacing)
+	end
+	for _, zone in Config.MobZones do
+		table.insert(zoneSidePaths, zone.Center.X)
+	end
+	local function blocked(x, paths)
+		for _, px in paths do
+			if math.abs(x - px) < 10 then
+				return true
+			end
+		end
+		return false
+	end
+
+	local spacing = Config.Lanterns.Spacing
+	local halfLength = 225
+	-- castle side of the road
+	for x = -halfLength, halfLength, spacing do
+		if not blocked(x, plotSidePaths) then
+			lantern(folder, x, ROAD_Z - ROAD_HALF_WIDTH - 1.5)
+		end
+	end
+	-- monster side, offset by half a gap so they zig-zag
+	for x = -halfLength + spacing / 2, halfLength, spacing do
+		if not blocked(x, zoneSidePaths) then
+			lantern(folder, x, ROAD_Z + ROAD_HALF_WIDTH + 1.5)
+		end
 	end
 end
 
@@ -296,6 +395,7 @@ function WorldBuilder.Build()
 	setupGround()
 	setupLighting()
 	buildRoads()
+	buildLanterns()
 	buildForest()
 	for _, zone in Config.MobZones do
 		if zone.Mob == "GiantRat" then
